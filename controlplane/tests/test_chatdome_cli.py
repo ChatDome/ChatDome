@@ -1,6 +1,7 @@
 import asyncio
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stderr
 import importlib.util
+import io
 import json
 import logging
 import os
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -1469,6 +1471,51 @@ class ChatDomeCLITests(unittest.TestCase):
 
         output.assert_any_call("- allowed ids: [123]")
         output.assert_any_call("- admin ids: (none)")
+
+    def test_check_telegram_exits_with_token_setup_hint_on_401(self):
+        url = "https://api.telegram.org/bottelegram-token/getMe"
+        body = io.BytesIO(b'{"ok":false,"error_code":401,"description":"Unauthorized"}')
+        response = urllib.request.addinfourl(body, {}, url, 401)
+        response.msg = "Unauthorized"
+
+        stderr = io.StringIO()
+        with (
+            patch.object(sys, "argv", [str(CLI_PATH), "check-telegram"]),
+            patch.object(urllib.request.HTTPSHandler, "https_open", return_value=response),
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as exit_info,
+        ):
+            self.cli.main()
+
+        self.assertEqual(exit_info.exception.code, 1)
+        self.assertEqual(
+            stderr.getvalue(),
+            "❌ Telegram authentication failed (401) — re-enter your token in "
+            "Telegram Configuration → Set Bot Token.\n",
+        )
+        self.assertTrue(body.closed)
+
+    def test_check_telegram_displays_bot_identity_after_saving_token(self):
+        token = "123:EXAMPLE_TOKEN"
+        with patch("builtins.print"):
+            self.cli.set_bot_token(SimpleNamespace(token=token))
+
+        def respond(request):
+            url = f"https://api.telegram.org/bot{token}/getMe"
+            self.assertEqual(request.full_url, url)
+            body = io.BytesIO(b'{"ok":true,"result":{"id":123,"username":"example_bot"}}')
+            response = urllib.request.addinfourl(body, {}, url, 200)
+            response.msg = "OK"
+            return response
+
+        with (
+            patch.object(sys, "argv", [str(CLI_PATH), "check-telegram"]),
+            patch.object(urllib.request.HTTPSHandler, "https_open", side_effect=respond),
+            patch("builtins.print") as output,
+        ):
+            self.assertEqual(self.cli.main(), 0)
+
+        output.assert_called_once_with("Telegram API OK: @example_bot id=123")
 
     def test_health_check_requires_matching_ready_process(self):
         self.pid_path.parent.mkdir(parents=True, exist_ok=True)

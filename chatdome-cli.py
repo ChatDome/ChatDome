@@ -18,6 +18,7 @@ import sys
 import time
 import traceback
 import uuid
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import replace
@@ -1992,8 +1993,19 @@ def _telegram_api_request(method: str, params: dict[str, Any] | None = None) -> 
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
     ) if proxy_url else urllib.request.build_opener()
-    with opener.open(url, data=body, timeout=15) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with opener.open(url, data=body, timeout=15) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            raise
+        exc.close()
+        print(
+            "❌ Telegram authentication failed (401) — re-enter your token in "
+            "Telegram Configuration → Set Bot Token.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from None
     if not payload.get("ok"):
         raise SystemExit(f"Telegram API failed: {payload}")
     return payload

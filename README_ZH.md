@@ -171,6 +171,8 @@ chmod 600 config.yaml
 ./chatdome
 ```
 
+保存机器人令牌后，进入 `Telegram Configuration` → `Check Telegram API`。检查成功时会显示机器人的用户名。如果返回 `401`，从 `@BotFather` 复制当前令牌，再通过 `Set Bot Token` 重新输入。
+
 默认未配置任何大模型（`active_ai_profile` 为空）。可通过本地菜单配置 profile。`System Maintenance` → `Update ChatDome` 会备份并迁移生产配置、校验候选运行时；任一步失败时恢复旧代码、Python 环境、systemd unit 和配置文件。
 
 ### 运行
