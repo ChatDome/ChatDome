@@ -167,6 +167,8 @@ You can also use the interactive local menu from the repository root:
 ./chatdome
 ```
 
+After saving your bot token, select `Telegram Configuration` → `Check Telegram API`. A successful check displays your bot's username. If the check returns `401`, copy the current token from `@BotFather` and enter it again using `Set Bot Token`.
+
 By default, no LLM profile is configured (`active_ai_profile` is empty). Use the local menu to configure a profile. `System Maintenance` → `Update ChatDome` backs up and migrates the production configuration, validates the candidate runtime, and restores the previous code, environment, service unit, and configuration if any update step fails.
 
 ### Run
